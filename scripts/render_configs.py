@@ -92,18 +92,40 @@ def xray_config(p: dict) -> dict:
     if p.get("direct_ip"):
         rules.append({"type": "field", "ip": p["direct_ip"], "outboundTag": "direct"})
 
+    # Keep DNS split deterministic: no plaintext/fallback resolver that could
+    # leak Russian lookups to the proxy path (or vice versa).
+    dns_servers = [
+        {
+            "address": DNS["remote"]["domain"],
+            "domains": p.get("proxy_sites", []),
+            "skipFallback": True,
+        },
+        {
+            "address": DNS["domestic"]["domain"],
+            "domains": p.get("direct_sites", []),
+            "expectIPs": p.get("direct_ip", []),
+            "skipFallback": True,
+        },
+    ]
+
+    # QUIC is frequently throttled/blocked independently of TCP. Keep it on
+    # the encrypted path instead of exposing the VPN server through UDP/443.
+    rules.insert(0, {
+        "type": "field",
+        "network": "udp",
+        "port": 443,
+        "outboundTag": "proxy",
+    })
+    # Global-proxy profiles need an explicit catch-all; without it unmatched
+    # traffic is handled by the client's default (often direct) route.
+    if p.get("global_proxy", True):
+        rules.append({"type": "field", "outboundTag": "proxy"})
+
     return {
         "dns": {
-            "servers": [
-                {"address": DNS["remote"]["ip"], "domains": p.get("proxy_sites", [])},
-                {
-                    "address": DNS["domestic"]["ip"],
-                    "domains": p.get("direct_sites", []),
-                    "expectIPs": p.get("direct_ip", []),
-                },
-                DNS["remote"]["ip"],
-            ],
+            "servers": dns_servers,
             "queryStrategy": "UseIPv4",
+            "disableFallback": True,
         },
         "routing": {
             "domainStrategy": p.get("domain_strategy", "IPIfNonMatch"),
