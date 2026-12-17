@@ -1,0 +1,34 @@
+{
+  "dns": {
+    "servers": [
+      {
+        "address": "https://8.8.8.8/dns-query",
+        "domains": [],
+        "skipFallback": true
+      },
+      {
+        "address": "https://77.88.8.8/dns-query",
+        "domains": [],
+        "expectIPs": [],
+        "skipFallback": true
+      }
+    ],
+    "queryStrategy": "UseIPv4",
+    "disableFallback": true
+  },
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "type": "field",
+        "network": "udp",
+        "port": 443,
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "outboundTag": "proxy"
+      }
+    ]
+  }
+}
